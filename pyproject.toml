@@ -1,0 +1,45 @@
+# The device library for Mugen Chrysty, published on PyPI as `chrysty` under the MIT licence (the owner, 2026-12-16:
+# "do all of them", MIT). Publish only from f9311f66 or newer: an older library can't pair. How to release a new
+# version: docs/device-link.md, "The libraries' releases". From this repository: pip install ./devices/python (from mugen/).
+# setuptools 77 or later writes the licence as an SPDX expression (License-Expression, metadata 2.4).
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chrysty"
+version = "0.1.0"
+description = "Connect a robot, camera or sensor to its app in chrysty"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "chrysty", email = "support@chrysty.dev" }]
+requires-python = ">=3.8"
+dependencies = []
+keywords = ["chrysty", "robot", "camera", "sensor", "iot", "esp32", "home-assistant", "ros2", "mqtt"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Home Automation",
+  "Topic :: System :: Hardware",
+]
+
+[project.urls]
+Homepage = "https://chrysty.dev"
+
+[project.optional-dependencies]
+photos = ["Pillow>=9"]
+ble = ["bleak>=0.21"]
+usb = ["pyserial>=3.5"]
+
+# `chrysty start`, `chrysty check`, `chrysty recipe`, `chrysty sim`… (python -m chrysty … works the same)
+[project.scripts]
+chrysty = "chrysty.__main__:main"
+
+[tool.setuptools]
+packages = ["chrysty"]
+
+[tool.setuptools.package-data]
+chrysty = ["recipe.md", "sim.html"]

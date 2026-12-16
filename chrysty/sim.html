@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" translate="no" class="notranslate">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google" content="notranslate">
+<title>chrysty sim</title>
+<style>
+  :root { --bg: #f6f1e8; --card: #fffdf8; --ink: #2a2622; --mute: #8a8178; --line: #e6ddcf; --accent: #e8664a; --ok: #3f8f5a; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1d1c1b; --card: #262524; --ink: #efe9e1; --mute: #9b938a; --line: #383634; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: baseline; gap: 12px; padding: 14px 18px 4px; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .clock { color: var(--mute); }
+  main { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 14px; padding: 10px 18px 18px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  svg { width: 100%; height: auto; display: block; }
+  .room { stroke: var(--line); stroke-width: 0.04; }
+  .label { font-size: 0.22px; fill: var(--mute); }
+  .devices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .device h3 { margin: 0 0 4px; font-size: 14px; display: flex; gap: 6px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mute); display: inline-block; }
+  .dot.on { background: var(--ok); }
+  .device div { color: var(--mute); font-size: 13px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  button, select, input { font: inherit; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 5px 11px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); margin: 12px 0 6px; }
+  ol { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
+  li { padding: 3px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  li time { color: var(--mute); margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .bubble { fill: var(--card); stroke: var(--accent); stroke-width: 0.03; }
+  .said { font-size: 0.2px; fill: var(--ink); }
+  #try { display: none; }
+  img.view { width: 100%; border-radius: 10px; image-rendering: pixelated; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header><h1>chrysty sim</h1><span class="clock" id="clock"></span></header>
+<main>
+  <section class="card">
+    <svg id="map" viewBox="-3.2 -3.2 8.4 6.6" role="img" aria-label="The home"></svg>
+    <h2>Play the story</h2>
+    <div class="buttons">
+      <select id="room" aria-label="Room"><option>living_room</option><option>kitchen</option><option>hallway</option><option>bedroom</option></select>
+      <button data-play="cat">Cat goes there</button>
+      <button data-play="sock">Sock on its floor</button>
+      <button data-play="pickup" data-plain>Pick up the sock</button>
+      <button data-play="hungry" data-plain>Cat is hungry</button>
+      <button data-play="doorbell" data-plain>Doorbell</button>
+      <button data-play="fridge" data-value="open">Open the fridge</button>
+      <button data-play="fridge" data-value="closed">Close it</button>
+      <button data-play="jam" data-plain>Jam the feeder</button>
+      <button data-play="unjam" data-plain>Unjam</button>
+      <button data-play="refill" data-plain>Refill</button>
+      <button data-play="clock" data-value="23:00">Night</button>
+      <button data-play="clock" data-value="08:00">Morning</button>
+      <button data-play="speed" data-value="1">1×</button>
+      <button data-play="speed" data-value="20">20×</button>
+    </div>
+  </section>
+  <section>
+    <div class="devices" id="devices"></div>
+    <div class="card" id="try" style="margin-top: 10px">
+      <h2 style="margin-top: 0">Try a command (only on this computer)</h2>
+      <div class="buttons">
+        <select id="tryDevice" aria-label="Device"></select>
+        <input id="tryName" placeholder="go_to" size="10" aria-label="Command">
+        <input id="tryArgs" placeholder='{"place": "kitchen"}' size="20" aria-label="Arguments">
+        <button id="trySend">Send</button>
+      </div>
+      <ol id="answers"></ol>
+    </div>
+    <div class="card" style="margin-top: 10px">
+      <h2 style="margin-top: 0">What the rover sees</h2>
+      <img class="view" id="view" alt="The rover's camera">
+      <h2>What happened</h2>
+      <ol id="log"></ol>
+    </div>
+  </section>
+</main>
+<script>
+const LOCAL = __LOCAL__;
+const NS = "http://www.w3.org/2000/svg";
+const el = (name, attrs, text) => { const node = document.createElementNS(NS, name); for (const k in attrs) node.setAttribute(k, attrs[k]); if (text) node.textContent = text; return node; };
+const fills = { bedroom: "#aca0d2", living_room: "#ebd6aa", kitchen: "#bee1c8", hallway: "#d7cdbe" };
+const map = document.getElementById("map");
+function draw(s) {
+  map.textContent = "";
+  const g = el("g", { transform: "scale(1,-1) translate(0,-0.2)" });
+  map.appendChild(g);
+  for (const [name, [x0, y0, x1, y1]] of Object.entries(s.rooms)) {
+    const lit = !s.night || s.home.lights[name];
+    g.appendChild(el("rect", { class: "room", x: x0, y: y0, width: x1 - x0, height: y1 - y0, fill: fills[name], opacity: lit ? 1 : 0.45 }));
+    const label = el("text", { class: "label", x: x0 + 0.1, y: -(y1 - 0.3), transform: "scale(1,-1)" }, name.replace("_", " ") + (s.home.lights[name] ? " 💡" : ""));
+    g.appendChild(label);
+  }
+  const dot = (x, y, r, fill, title) => { const c = el("circle", { cx: x, cy: y, r, fill }); c.appendChild(el("title", {}, title)); g.appendChild(c); };
+  const [dx, dy] = s.places.dock; g.appendChild(el("rect", { x: dx - 0.2, y: dy - 0.12, width: 0.4, height: 0.24, rx: 0.05, fill: "#7a7a88" }));
+  g.appendChild(el("rect", { x: s.feederAt[0] - 0.2, y: s.feederAt[1] - 0.2, width: 0.4, height: 0.4, rx: 0.08, fill: "#9a9aa6" }));
+  g.appendChild(el("rect", { x: s.fridgeAt[0] - 0.25, y: s.fridgeAt[1] - 0.3, width: 0.5, height: 0.6, rx: 0.05, fill: s.fridge.open ? "#fff7c2" : "#eef1f3", stroke: "#b8bcc0", "stroke-width": 0.03 }));
+  g.appendChild(el("rect", { x: -3.12, y: 1.9, width: 0.12, height: 0.7, fill: s.home.locked ? "#7a5030" : "#e8664a" }));
+  if (s.sock) dot(s.sock[1], s.sock[2], 0.09, "#ffffff", "a sock");
+  dot(s.cat.x, s.cat.y, 0.14, "#e88c32", "the cat");
+  const r = s.rover, a = r.yaw * Math.PI / 180;
+  dot(r.x, r.y, 0.22, r.stuck ? "#c0392b" : "#e8664a", s.names.rover);
+  g.appendChild(el("line", { x1: r.x, y1: r.y, x2: r.x + Math.cos(a) * 0.3, y2: r.y + Math.sin(a) * 0.3, stroke: "#2a2622", "stroke-width": 0.05 }));
+  if (r.said) {
+    const w = Math.min(3.6, 0.3 + r.said.length * 0.09);
+    g.appendChild(el("rect", { class: "bubble", x: r.x + 0.25, y: r.y + 0.25, width: w, height: 0.36, rx: 0.1 }));
+    g.appendChild(el("text", { class: "said", x: r.x + 0.38, y: -(r.y + 0.36), transform: "scale(1,-1)" }, r.said.slice(0, 38)));
+  }
+}
+function devices(s) {
+  const box = document.getElementById("devices");
+  const rows = {
+    rover: [`${Math.round(s.rover.battery)} % ${s.rover.docked ? "· charging" : ""}`, s.rover.target ? `going to ${s.rover.target}` : (s.rover.stuck ? "stuck" : s.rover.place)],
+    feeder: [`tank ${Math.round(s.feeder.food)} %`, `bowl ${s.feeder.bowl} g${s.feeder.jammed ? " · jammed" : ""}`],
+    home: [`${s.home.temperature.toFixed(1)} °C (heat ${s.home.heat} °C)`, `door ${s.home.locked ? "locked" : "unlocked"}`],
+    fridge: [`${s.fridge.temperature.toFixed(1)} °C`, s.fridge.open ? "door open" : "door closed"],
+  };
+  box.textContent = "";
+  for (const name of Object.keys(s.devices)) {
+    const card = document.createElement("div"); card.className = "card device";
+    const h = document.createElement("h3"); const d = document.createElement("span"); d.className = "dot" + (s.devices[name] ? " on" : "");
+    d.title = s.devices[name] ? "connected" : "not connected"; h.append(d, s.names[name]); card.appendChild(h);
+    for (const text of rows[name]) { const div = document.createElement("div"); div.textContent = text; card.appendChild(div); }
+    box.appendChild(card);
+  }
+  const pick = document.getElementById("tryDevice");
+  if (LOCAL && !pick.options.length) for (const name of Object.keys(s.devices)) pick.add(new Option(s.names[name], name));
+}
+function list(id, items, text) {
+  const box = document.getElementById(id); box.textContent = "";
+  for (const item of items) { const li = document.createElement("li"); const t = document.createElement("time"); t.textContent = item.at || item.device || ""; li.append(t, text(item)); box.appendChild(li); }
+}
+async function tick() {
+  try {
+    const s = await (await fetch("/state")).json();
+    document.getElementById("clock").textContent = `${s.clock}${s.night ? " · night" : ""} · ${s.speed}×`;
+    draw(s); devices(s); list("log", s.log, (item) => item.text);
+    if (LOCAL) list("answers", (s.answers || []).slice().reverse(), (item) => item.text);
+  } catch (error) { document.getElementById("clock").textContent = "the sim stopped"; }
+}
+async function post(path, body) { await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); tick(); }
+for (const button of document.querySelectorAll("[data-play]")) {
+  button.addEventListener("click", () => {
+    const what = button.dataset.play;
+    const value = button.dataset.value ?? (button.hasAttribute("data-plain") ? null : document.getElementById("room").value);
+    post("/play", { what, value });
+  });
+}
+if (LOCAL) {
+  document.getElementById("try").style.display = "block";
+  document.getElementById("trySend").addEventListener("click", () => {
+    let args = {}; try { args = JSON.parse(document.getElementById("tryArgs").value || "{}"); } catch (error) { alert("Arguments: JSON, like {\"place\": \"kitchen\"}"); return; }
+    post("/do", { device: document.getElementById("tryDevice").value, name: document.getElementById("tryName").value.trim(), args });
+  });
+}
+setInterval(tick, 500); tick();
+setInterval(() => { document.getElementById("view").src = "/photo/rover?" + Date.now(); }, 2000);
+document.getElementById("view").src = "/photo/rover";
+</script>
+</body>
+</html>
