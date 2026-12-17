@@ -50,7 +50,7 @@ def _pictures(folder):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m chrysty pretend", description="A pretend device on this computer.")
-    parser.add_argument("--code", help="the code from the app (••• → Add a device); needed on the first run only")
+    parser.add_argument("--code", help="the code from the app (Settings → Devices → Add a device); needed on the first run only")
     parser.add_argument("--name", default="Bolt")
     parser.add_argument("--line", help="the line's address (default: chrysty's)")
     parser.add_argument("--key-file", help="where the device's key is kept (default: ~/.chrysty/<name>.key)")

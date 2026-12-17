@@ -222,10 +222,14 @@ chrysty ha http://homeassistant.local:8123 --token-env HA_TOKEN --only "light.*"
 chrysty ha http://homeassistant.local:8123 --token-env HA_TOKEN --list      # what it would offer, nothing changed
 ```
 
-Sensors become readings, doors, motion, smoke and doorbells become events, and each kind of thing one command naming it
-(`turn_on light.kitchen`, `lock`, `set_temperature`, `clean`, `run` a scene). Unlocking and opening a garage door or a
-gate wait for an owner's tap; a plug's switch is judged by chrysty's AI (a plug can power anything). Alarms and cars
-are left out. The token stays in its variable, never on the command line or in a file.
+Sensors become readings, and so do the states of locks, doors, blinds, lights, heating and vacuums ("jammed", "open",
+"on": locks and doors first, while there is room); doors, motion, smoke and doorbells become events, and each kind of
+thing one command naming it (`turn_on light.kitchen`, `lock`, `set_temperature`, `clean`, `run` a scene). A thing is
+offered only for what Home Assistant says it can do. A command answers what Home Assistant says happened: a lock, a
+door or a blind is waited for until it is done, and one that jams or ends elsewhere is a failed command in Home
+Assistant's own words, never a success. Unlocking and opening a garage door or a gate wait for an owner's tap; a plug's
+switch is judged by chrysty's AI (a plug can power anything). Alarms and cars are left out. The token stays in its
+variable, never on the command line or in a file.
 
 **A ROS 2 robot's dock and its own detector:** `chrysty ros … --dock --dock-id home_dock` adds `dock` through Nav2's
 docking server; `--detections /detections cat person` turns its vision_msgs detector into `seen_cat` and `seen_person`

@@ -250,7 +250,7 @@ class RosBridgeTest(unittest.TestCase):
         do(self.line, "cmd-1", "go", meters=0.3, speed=0.3)
         done = self.inbox.done("cmd-1")
         self.assertTrue(done["ok"], done)
-        self.assertRegex(done["v"], r"^went 0\.\d\d m$")
+        self.assertRegex(done["v"], r"^went 0\.\d\d m by its odometry$")
         self.assertAlmostEqual(float(done["v"].split()[1]), 0.3, delta=0.03)
         self.assertAlmostEqual(self.robot.x, 0.3, delta=0.05)
         self.assertEqual(self.link.twists[-1][1:], (0.0, 0.0), "it ends on a zero move")
@@ -288,7 +288,7 @@ class RosBridgeTest(unittest.TestCase):
         do(self.line, "cmd-1", "go", meters=0.2)
         done = self.inbox.done("cmd-1")
         self.assertTrue(done["ok"], done)
-        self.assertRegex(done["v"], r"^went 0\.\d\d m$", "measured from the last odometry, not by the clock")
+        self.assertRegex(done["v"], r"^went 0\.\d\d m by its odometry$", "measured from the last odometry, not by the clock")
         self.assertAlmostEqual(self.robot.x, 0.2, delta=0.05)
 
         self.robot.publishes_odometry = False  # and it never comes back: stopped within a second, not 15 s by the clock

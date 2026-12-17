@@ -600,7 +600,7 @@ def main(argv=None):
     where.add_argument("--tcp", metavar="HOST:PORT", help="a serial port served on TCP (an emulator)")
     where.add_argument("--command", help="a program that speaks as a board on its stdin and stdout")
     parser.add_argument("--baud", type=int, default=115200, help="with --port: the speed the board's Serial.begin uses")
-    parser.add_argument("--code", help="the code from the app (••• → Add a device); needed on the first run only")
+    parser.add_argument("--code", help="the code from the app (Settings → Devices → Add a device); needed on the first run only")
     parser.add_argument("--line", help="the line's address (default: chrysty's)")
     parser.add_argument("--key-file", help="where the board's key is kept (default: ~/.chrysty/<its name>.key)")
     parser.add_argument("--machine", action="store_true", help="lines start with @<milliseconds since 1970> (for tests)")

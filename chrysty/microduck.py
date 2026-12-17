@@ -536,7 +536,7 @@ def _state_loop(address, duck, closed, say, on_subscribed):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m chrysty microduck", description="Pollen Robotics' Microduck in chrysty.")
-    parser.add_argument("--code", help="the code from the app (••• → Add a device); needed on the first run only")
+    parser.add_argument("--code", help="the code from the app (Settings → Devices → Add a device); needed on the first run only")
     parser.add_argument("--name", default="Duck")
     parser.add_argument("--line", help="the line's address (default: chrysty's)")
     parser.add_argument("--key-file", help="where the device's key is kept (default: ~/.chrysty/<name>.key)")

@@ -709,7 +709,7 @@ def main(argv=None):
                         help="a reading from a tool that only reads, asked every --every seconds")
     parser.add_argument("--every", type=float, default=30.0, help="seconds between two readings")
     parser.add_argument("--limit", type=int, default=CALL_SECONDS, help="seconds a tool may take")
-    parser.add_argument("--code", help="the code from the app (••• → Add a device); needed on the first run only")
+    parser.add_argument("--code", help="the code from the app (Settings → Devices → Add a device); needed on the first run only")
     parser.add_argument("--name", default="Robot")
     parser.add_argument("--about", help="what it is, for its agent and people (default: its server's name)")
     parser.add_argument("--line", help="the line's address (default: chrysty's)")

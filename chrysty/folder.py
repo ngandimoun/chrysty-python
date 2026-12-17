@@ -123,7 +123,7 @@ def _has_pillow():
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m chrysty folder", description="Every new photo in a folder goes to chrysty.")
     parser.add_argument("folder", help="the folder to send from (a memory card's DCIM, a synced folder…)")
-    parser.add_argument("--code", help="the code from the app (••• → Add a device); needed on the first run only")
+    parser.add_argument("--code", help="the code from the app (Settings → Devices → Add a device); needed on the first run only")
     parser.add_argument("--name", default="Photos")
     parser.add_argument("--about", default="New photos from a folder")
     parser.add_argument("--line", help="the line's address (default: chrysty's)")

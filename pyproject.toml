@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chrysty"
-version = "0.1.0"
+version = "0.1.1"
 description = "Connect a robot, camera or sensor to its app in chrysty"
 readme = "README.md"
 license = "MIT"

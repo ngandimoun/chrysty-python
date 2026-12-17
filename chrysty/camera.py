@@ -391,7 +391,7 @@ def _has_pillow():
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m chrysty camera", description="A network camera as a device in chrysty.")
     parser.add_argument("address", help="the camera's picture or stream: http://…/snapshot.jpg, http://…:81/stream, rtsp://…")
-    parser.add_argument("--code", help="the code from the app (••• → Add a device); needed on the first run only")
+    parser.add_argument("--code", help="the code from the app (Settings → Devices → Add a device); needed on the first run only")
     parser.add_argument("--name", default="Camera")
     parser.add_argument("--about", default="A network camera")
     parser.add_argument("--line", help="the line's address (default: chrysty's)")

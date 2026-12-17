@@ -297,7 +297,12 @@ class Bridge:
                     if gone >= abs(meters) - 0.01:
                         break
                     if time.monotonic() - started > planned * 2 + 2:
-                        raise RuntimeError(f"stopped after {gone:.2f} m of {abs(meters):g}: something is in the way?")
+                        # Odometry counts what the wheels turned, and they slip: on a curb, the map position (AMCL, which
+                        # follows them) said 1.41 m when the robot had gone 0.30 m (simulation tests 2026-12-17). So it
+                        # is said as the odometry's count, never as how far the robot went.
+                        raise RuntimeError(f"stopped: its odometry counted {gone:.2f} m of {abs(meters):g} in "
+                                           f"{time.monotonic() - started:.0f} s (less, if its wheels slipped): something "
+                                           "is in the way?")
                 elif time.monotonic() - started >= planned:
                     break
                 self.link.twist(forward * speed, 0.0)
@@ -306,7 +311,8 @@ class Bridge:
             self._still()
         if self.device.stopping.is_set():
             return None
-        return f"went {gone:.2f} m" if start else f"drove {time.monotonic() - started:.1f} s at {speed:g} m/s (no odometry)"
+        return (f"went {gone:.2f} m by its odometry" if start
+                else f"drove {time.monotonic() - started:.1f} s at {speed:g} m/s (no odometry)")
 
     def turn(self, degrees):
         degrees = number(degrees, "degrees")
@@ -328,7 +334,8 @@ class Bridge:
                     if turned >= target - math.radians(1):
                         break
                     if time.monotonic() - started > planned * 2 + 2:
-                        raise RuntimeError(f"stopped after {math.degrees(turned):.0f}° of {abs(degrees):g}°: stuck?")
+                        raise RuntimeError(f"stopped: its odometry counted {math.degrees(turned):.0f}° of "
+                                           f"{abs(degrees):g}° (less, if its wheels slipped): stuck?")
                 elif time.monotonic() - started >= planned:
                     break
                 self.link.twist(0.0, way * self.turn_speed)
@@ -337,7 +344,8 @@ class Bridge:
             self._still()
         if self.device.stopping.is_set():
             return None
-        return f"turned {math.degrees(turned):.0f}°" if start else f"turned for {time.monotonic() - started:.1f} s (no odometry)"
+        return (f"turned {math.degrees(turned):.0f}° by its odometry" if start
+                else f"turned for {time.monotonic() - started:.1f} s (no odometry)")
 
     def go_to(self, place):
         found = self._places.get(place_key(place))
@@ -769,7 +777,7 @@ def main(argv=None):
     risk.add_argument("--risky", action="store_true", help="every move waits for an owner's tap")
     risk.add_argument("--not-risky", action="store_true", help="moves run at once (neither: chrysty's AI judges them)")
     parser.add_argument("--wait", type=float, default=5.0, help="seconds to wait for the robot's topics")
-    parser.add_argument("--code", help="the code from the app (••• → Add a device); needed on the first run only")
+    parser.add_argument("--code", help="the code from the app (Settings → Devices → Add a device); needed on the first run only")
     parser.add_argument("--name", default="Robot")
     parser.add_argument("--about", default="")
     parser.add_argument("--line", help="the line's address (default: chrysty's)")

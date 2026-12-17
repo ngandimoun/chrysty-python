@@ -69,7 +69,7 @@ from . import photos as ph
 from . import protocol as p
 from .ws import Closed, HandshakeError, WebSocket
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 LIB = f"python/{__version__}"
 DEFAULT_LINE = "https://line.chrysty.dev"
 
@@ -82,7 +82,7 @@ def line_headers(more=None):
 
 
 class PairError(Exception):
-    """The code didn't work (used, expired, or mistyped): get a new one in the app (••• → Add a device)."""
+    """The code didn't work (used, expired, or mistyped): get a new one in the app (Settings → Devices → Add a device)."""
 
 
 class LineRefused(Exception):
@@ -320,7 +320,7 @@ def load_or_pair(line, key_file, code, name, about="", lib=LIB, log=_print_log):
     except FileNotFoundError:
         pass
     if not code:
-        raise PairError("no key yet: give the code from the app (••• → Add a device)")
+        raise PairError("no key yet: give the code from the app (Settings → Devices → Add a device)")
     body = json.dumps({"code": code, "name": name, "lib": lib, "about": about}).encode()
     request = urllib.request.Request(f"{line}/v1/pair", data=body, method="POST", headers=line_headers())
     try:
@@ -902,18 +902,22 @@ class Device:
         last_ping = 0.0
         stopped_for_silence = False
         self._waiting = False
-        ws.send_text(json.dumps({
-            "t": "hello", "v": p.PROTOCOL_VERSION, "lib": LIB, "name": self.name, "about": self.about,
-            "beat": p.PING_IDLE_MS, "moving": self._armed(),
-            "commands": [command.hello() for command in self._commands.values()],
-            "events": [
-                {"name": name, "about": about, **({"health": True} if name in self._health_events else {})}
-                for name, about in self._declared.items()
-            ],
-            **({"readings": list(self._declared_readings.values())} if self._declared_readings else {}),
-            **({"talk": {"rate": self._talk_rate, **({} if self._speaker else {"say": False})}} if self._talk_rate else {}),
-            **({"live": True} if self._live_wanted else {}),
-        }))
+        try:
+            ws.send_text(json.dumps({
+                "t": "hello", "v": p.PROTOCOL_VERSION, "lib": LIB, "name": self.name, "about": self.about,
+                "beat": p.PING_IDLE_MS, "moving": self._armed(),
+                "commands": [command.hello() for command in self._commands.values()],
+                "events": [
+                    {"name": name, "about": about, **({"health": True} if name in self._health_events else {})}
+                    for name, about in self._declared.items()
+                ],
+                **({"readings": list(self._declared_readings.values())} if self._declared_readings else {}),
+                **({"talk": {"rate": self._talk_rate, **({} if self._speaker else {"say": False})}} if self._talk_rate else {}),
+                **({"live": True} if self._live_wanted else {}),
+            }))
+        except (OSError, Closed) as error:  # gone as it opened: tried again, like any line that drops
+            self._log(f"line: closed ({error})")
+            return False
         # The 2-second stop lands inside the 2 seconds even when the line's last word came just before it went: a
         # clock tick early (Windows wakes a waiting thread up to ~16 ms late).
         stop_at = max(0.0, self.stop_after - _STOP_EARLY)

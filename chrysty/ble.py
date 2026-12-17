@@ -1036,7 +1036,7 @@ def main(argv=None):
     parser.add_argument("--user", type=int, help="on a scale or cuff that knows several people: only this person's")
     parser.add_argument("--pair", action="store_true", help="pair with health devices first (some cuffs need it)")
     parser.add_argument("--pretend", action="store_true", help="pretend devices: a fridge thermometer, a door, a button, a scale, a cuff")
-    parser.add_argument("--code", help="the code from the app (••• → Add a device); needed on the first run only")
+    parser.add_argument("--code", help="the code from the app (Settings → Devices → Add a device); needed on the first run only")
     parser.add_argument("--name", default="Home")
     parser.add_argument("--about", default="")
     parser.add_argument("--line", help="the line's address (default: chrysty's)")

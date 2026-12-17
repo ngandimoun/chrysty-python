@@ -6,6 +6,7 @@ One reader (the library's line thread) and any number of senders (a lock keeps t
 import base64
 import hashlib
 import os
+import select
 import socket
 import ssl
 import struct
@@ -16,6 +17,12 @@ from urllib.parse import urlsplit
 _GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 OP_CONT, OP_TEXT, OP_BINARY, OP_CLOSE, OP_PING, OP_PONG = 0x0, 0x1, 0x2, 0x8, 0x9, 0xA
+
+# A TLS connection read by one thread while another sends on it can say "not now" to either (Windows: WinError 10035,
+# a BlockingIOError; elsewhere EAGAIN; or ssl's want-read/want-write): nothing is wrong, it is tried again. The
+# simulation tests of 2026-12-17 saw the line drop for 6 s on it, each time a reading was sent while the line was read.
+NOT_NOW = (BlockingIOError, ssl.SSLWantReadError, ssl.SSLWantWriteError)
+NOT_NOW_SEND = 0.5  # seconds a frame is given again at most, after a "not now"
 
 
 class HandshakeError(Exception):
@@ -80,10 +87,12 @@ class WebSocket:
             raise
         sock.settimeout(None)
         self.sock = sock
+        self.tls = secure
         self.buffer = bytearray(rest)
         self.protocol = answered.get("sec-websocket-protocol", "")
         self.lock = threading.Lock()
         self.closed = False
+        self.why = ""  # why it was dropped from this side (a send that failed), for the reader
         self._parts = []
         self._part_op = None
 
@@ -138,10 +147,31 @@ class WebSocket:
         mask = os.urandom(4)
         header += mask
         masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload)) if size < 4096 else _mask_fast(payload, mask)
+        frame = bytes(header) + masked
         with self.lock:
             if self.closed:
-                raise Closed(1006, "closed")
-            self.sock.sendall(bytes(header) + masked)
+                raise Closed(1006, self.why or "closed")
+            try:
+                self._send_all(frame)
+            except OSError as error:
+                # Part of the frame may be out already, and the line can't read anything after half a frame: the
+                # connection is dropped, so the line opens again, rather than every later frame arriving garbled.
+                self.why = f"a send failed ({error})"
+                self.abort()
+                raise Closed(1006, self.why) from error
+
+    def _send_all(self, frame):
+        """The whole frame. A TLS connection that says "not now" is given the same frame again once it can take it
+        (what TLS asks for: its record may be half written), for NOT_NOW_SEND seconds at most."""
+        deadline = time.monotonic() + NOT_NOW_SEND
+        while True:
+            try:
+                self.sock.sendall(frame)
+                return
+            except NOT_NOW:
+                if not self.tls or time.monotonic() >= deadline:
+                    raise
+            select.select([], [self.sock], [], max(0.0, min(0.05, deadline - time.monotonic())))
 
     def send_text(self, text):
         self._send(OP_TEXT, text.encode("utf-8"))
@@ -243,17 +273,25 @@ class WebSocket:
             left = deadline - time.monotonic()
             if left <= 0:
                 return None
+            if self.closed and self.why:  # dropped by a send that failed, from another thread
+                raise Closed(1006, self.why)
             try:
                 self.sock.settimeout(left)
                 chunk = self.sock.recv(65_536)
             except socket.timeout:
                 return None
+            except NOT_NOW:  # "not now" (another thread was sending): nothing is wrong, it reads again
+                try:
+                    select.select([self.sock], [], [], min(left, 0.01))
+                except (OSError, ValueError):
+                    pass
+                continue
             except OSError as error:
                 self.closed = True
-                raise Closed(1006, str(error)) from error
+                raise Closed(1006, self.why or str(error)) from error
             if not chunk:
                 self.closed = True
-                raise Closed(1006, "connection lost")
+                raise Closed(1006, self.why or "connection lost")
             self.buffer += chunk
 
 

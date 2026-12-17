@@ -632,7 +632,7 @@ def main(argv=None):
     parser.add_argument("--health", default="", metavar="NAMES",
                         help="these readings are health readings, separated by commas (kept after an owner's yes)")
     parser.add_argument("--insecure", action="store_true", help="accept a certificate the broker made itself (mqtts)")
-    parser.add_argument("--code", help="the code from the app (••• → Add a device); needed on the first run only")
+    parser.add_argument("--code", help="the code from the app (Settings → Devices → Add a device); needed on the first run only")
     parser.add_argument("--name", default="Home")
     parser.add_argument("--about", default="")
     parser.add_argument("--line", help="the line's address (default: chrysty's)")

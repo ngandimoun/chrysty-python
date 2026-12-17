@@ -274,7 +274,7 @@ class DeviceTest(unittest.TestCase):
 
         self.device.start()
         hello = self.welcome()
-        self.assertEqual(self.line.paired, [{"code": "K7Q-29F", "name": "Bolt", "lib": "python/0.1.0", "about": ""}])
+        self.assertEqual(self.line.paired, [{"code": "K7Q-29F", "name": "Bolt", "lib": "python/0.1.1", "about": ""}])
         with open(self.key_file, encoding="utf-8") as handle:
             self.assertEqual(handle.read().strip(), KEY)
         self.assertEqual(hello["commands"], [
