@@ -252,6 +252,9 @@ def pressed():                     # someone at Bolt pressed its talk button
 - `mic`: anything with `rate` and `read(samples)` (16-bit samples, one channel); `speaker(samples, rate)` plays the
   agent's voice (24 kHz); `camera()` returns `(width, height, RGBA bytes)` or JPEG/PNG bytes; `on_change(state, why)`
   says `on` when the microphone is live (**light the device's light**: people near it must know) and `ended` with why.
+- **Echo**: when the microphone hears the robot's own speaker, its agent would take its own voice for a person's and stop
+  in the middle of a sentence. `live()` finds that echo by itself and takes it out, and people can still speak over the
+  agent. A microphone that already does this goes as it is; `live(..., remove_echo=False)` turns it off.
 - `talk.end()` hangs up, `talk.wait()` waits for the end, `talk.privacy()` stops the microphone and the camera (the
   talk stays, silent) until `talk.privacy(False)`. 10 minutes a talk at most, 30 talks an hour.
 - Why it ended (`talk.why`): `hangup`, `limit`, `agent_left`, `no_agent`, `busy` (its owner is in a call with its
@@ -261,7 +264,8 @@ def pressed():                     # someone at Bolt pressed its talk button
 - **What it may say there**: whatever is asked at the device (a live talk, push to talk) is answered without its
   owner's memories, notes or writing style, since anyone may be standing there. Ask on the phone for those.
 - Checked against `livekit` 1.3.0 (2026-12-16, Windows): every name and call this library uses, mic and camera frames
-  through its native library, and a room it can't reach, which ends the talk as `failed` after about 16 seconds.
+  through its native library, and a room it can't reach, which ends the talk as `failed` after about 16 seconds. The
+  echo: real talks with a pretend robot (2026-12-24), not with a real one yet.
 - Try it without a robot: `python -m chrysty live --wav question.wav --record answer.wav --photo view.ppm --code …`
   asks the question in a WAV file and keeps the agent's answer.
 

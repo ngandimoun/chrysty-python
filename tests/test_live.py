@@ -5,8 +5,9 @@
 
 The hello says it talks live; `live()` asks the line (`live?`) and joins the room it names with its microphone (and its
 camera); the agent's voice reaches the speaker; beats go to the line; Privacy stops the microphone and the camera; a
-hang-up, the agent leaving, the line's `live.end` and a refusal each end it once, with why. The real SDK, the real
-LiveKit server and the voice agent are not here (they need the owner's downloads and a paid voice): devices/rig/.
+hang-up, the agent leaving, the line's `live.end` and a refusal each end it once, with why; the echo of its speaker is
+taken out of its microphone (how: tests/test_echo.py). The real SDK, the real LiveKit server and the voice agent are not
+here (they need the owner's downloads and a paid voice): devices/rig/.
 """
 
 import asyncio
@@ -221,7 +222,7 @@ class Mic:
         return tone(samples / self.rate)
 
 
-class LiveTest(unittest.TestCase):
+class LiveCase(unittest.TestCase):
     def setUp(self):
         self.fake = FakeRtc()
         self.fake.install()
@@ -253,6 +254,8 @@ class LiveTest(unittest.TestCase):
         self.line.send({"t": "live", "id": ask["id"], "state": "ready", "url": "wss://bolt-test.livekit.cloud", "token": "device-pass",
                         "call": CALL, "seconds": 600, "agent": "Bolt's helper", "beatMs": 1000, **more})
 
+
+class LiveTest(LiveCase):
     def test_the_hello_says_it_talks_live(self):
         self.assertIs(self.hello.get("live"), True)
         self.assertNotIn("talk", self.hello)
@@ -410,6 +413,80 @@ class LiveTest(unittest.TestCase):
         self.assertTrue(talk.wait(0.1))
         self.assertEqual(talk.why, "hangup")
         self.assertEqual(self.line.next("live.end")["call"], CALL)
+
+
+class LiveEchoTest(LiveCase):
+    """What live() does with chrysty/echo.py: here a stand-in for it, that sends zeros and says when it was asked."""
+
+    def setUp(self):
+        self.made = made = []
+        self.order = order = []
+
+        class Echo:
+            fails_at = None
+
+            def __init__(self, rtc, rate, voice_rate):
+                self.rates, self.cleaned, self.delay = (rate, voice_rate), 0, None
+                made.append(self)
+
+            def played(self, samples):
+                order.append(("played", samples))
+
+            def clean(self, data):
+                self.cleaned += 1
+                if self.cleaned == self.fails_at:
+                    raise RuntimeError("the canceller broke")
+                if self.cleaned == 3:
+                    self.delay = 0.15
+                return bytes(len(data))
+
+        self.real_echo, live_module.Echo = live_module.Echo, Echo
+        self.stand_in = Echo
+        super().setUp()
+
+    def tearDown(self):
+        live_module.Echo = self.real_echo
+        super().tearDown()
+
+    def speaker(self, samples, rate):
+        self.order.append(("speaker", bytes(samples)))
+        super().speaker(samples, rate)
+
+    def frames(self, **more):
+        talk = self.start(**more)
+        self.ready(self.line.next("live?"))
+        self.assertTrue(until(lambda: talk.on))
+        source = self.fake.rooms[-1].local_participant.published[0][0].source
+        self.assertTrue(until(lambda: len(source.frames) >= 8 and len(self.heard) >= 5))
+        return [frame.data for frame in source.frames]
+
+    def test_the_echo_of_its_speaker_is_taken_out(self):
+        frames = self.frames()
+        self.assertEqual([echo.rates for echo in self.made], [(16000, 24000)])
+        self.assertEqual(set(frames), {bytes(640)}, "what the room gets went through it")
+        pieces = [what for what, _ in self.order]
+        self.assertEqual(pieces[:10], ["played", "speaker"] * 5, "told of each piece just before it is played")
+        self.assertEqual(self.order[0][1], self.order[1][1])
+        self.assertEqual(len([line for line in self.said if "its echo is taken out" in line]), 1, "said once")
+
+    def test_turned_off_the_microphone_is_never_touched(self):
+        frames = self.frames(remove_echo=False)
+        self.assertEqual(self.made, [])
+        self.assertEqual(set(frames), {tone(0.02)})
+        self.assertFalse(any("echo" in line for line in self.said))
+
+    def test_when_it_breaks_the_talk_goes_on_with_the_microphone_as_it_is(self):
+        self.stand_in.fails_at = 4
+        frames = self.frames()
+        self.assertEqual(frames[:3], [bytes(640)] * 3)
+        self.assertEqual(set(frames[3:]), {tone(0.02)})
+        self.assertEqual(len([line for line in self.said if "the canceller broke" in line]), 1, "said once")
+
+    def test_an_older_sdk_talks_as_before(self):
+        live_module.Echo = self.real_echo  # the stand-in SDK has no canceller, as older ones
+        frames = self.frames()
+        self.assertEqual(set(frames), {tone(0.02)})
+        self.assertEqual(len([line for line in self.said if "echo" in line]), 1, "said once")
 
 
 class LiveCommandTest(unittest.TestCase):

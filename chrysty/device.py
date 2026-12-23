@@ -69,7 +69,7 @@ from . import photos as ph
 from . import protocol as p
 from .ws import Closed, HandshakeError, WebSocket
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 LIB = f"python/{__version__}"
 DEFAULT_LINE = "https://line.chrysty.dev"
 
@@ -513,9 +513,10 @@ class Device:
         self._on_said.append(fn)
         return fn
 
-    def live(self, mic, speaker, camera=None, on_change=None, camera_every=1.0):
+    def live(self, mic, speaker, camera=None, on_change=None, camera_every=1.0, remove_echo=True):
         """Someone at the device pressed its talk button: a live talk with its agent, as a phone call (chrysty/live.py
-        says what mic, speaker and camera are). Returns the talk (talk.end() hangs up); one at a time."""
+        says what mic, speaker and camera are). Returns the talk (talk.end() hangs up); one at a time.
+        remove_echo=False for a microphone that already takes the speaker's echo out: it is then never touched."""
         if not self._live_wanted:
             raise ValueError("this device doesn't talk live: Device(..., live=True)")
         from .live import LiveTalk
@@ -523,7 +524,7 @@ class Device:
         with self._wake:
             if self._live_talk is not None:
                 raise ValueError("a live talk is already going on: end it first")
-            talk = LiveTalk(self, mic, speaker, camera=camera, on_change=on_change, camera_every=camera_every)
+            talk = LiveTalk(self, mic, speaker, camera=camera, on_change=on_change, camera_every=camera_every, remove_echo=remove_echo)
             self._live_talk = talk
         talk._start()
         return talk

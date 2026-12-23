@@ -20,6 +20,11 @@ What it needs:
     on_change a function(state, why): "on" when the microphone is live (light the device's light: people near it are
               told), "ended" with why (hangup, agent_left, limit, no_agent, busy, daily_limit, offline, ...)
 
+The echo: a microphone that hears the device's own speaker would send the agent's voice back to it, and the agent would
+take it for a person and stop in the middle of its sentence. live() finds that echo and takes it out (chrysty/echo.py),
+and people can still speak over the agent. A microphone that takes it out itself goes as it is; with
+live(..., remove_echo=False) nothing ever looks for an echo.
+
 It needs the LiveKit SDK on the device (pip install livekit), and the device's owner's chrysty plan includes live talk
 (its minutes are theirs, as a call from their phone). chrysty never listens by itself: a talk starts only when the
 maker's code calls live() for a person at the device, and lasts 10 minutes at most.
@@ -33,6 +38,8 @@ import threading
 import time
 import uuid
 import wave
+
+from .echo import Echo
 
 # How long the line's answer to `live?` may take, and the agent to come into the room, before giving up.
 ASK_WAIT = 20.0
@@ -59,7 +66,8 @@ def _rtc():
 class LiveTalk:
     """One live talk (Device.live() makes it). Its own thread asks the line, then runs the LiveKit room."""
 
-    def __init__(self, device, mic, speaker, camera=None, on_change=None, camera_every=1.0, agent_wait=None, ask_wait=None):
+    def __init__(self, device, mic, speaker, camera=None, on_change=None, camera_every=1.0, agent_wait=None, ask_wait=None,
+                 remove_echo=True):
         if not hasattr(mic, "read") or not int(getattr(mic, "rate", 0) or 0) > 0:
             raise ValueError("mic: something with `rate` and `read(samples)` (16-bit samples, one channel)")
         if not callable(speaker):
@@ -74,6 +82,8 @@ class LiveTalk:
         self._camera_every = max(0.2, float(camera_every))
         self._agent_wait = float(AGENT_WAIT if agent_wait is None else agent_wait)
         self._ask_wait = float(ASK_WAIT if ask_wait is None else ask_wait)
+        self._remove_echo = bool(remove_echo)
+        self._echo = None  # what takes the agent's voice out of the microphone, while the talk runs
         self.id = str(uuid.uuid4())
         self.state = "asking"  # asking -> on -> ended
         self.why = None
@@ -243,6 +253,11 @@ class LiveTalk:
                 self._mute_tracks()
             heard = asyncio.Queue(maxsize=50)
             pictures = asyncio.Queue(maxsize=2)
+            if self._remove_echo:
+                try:
+                    self._echo = Echo(rtc, int(self.mic.rate), SPEAKER_RATE)
+                except Exception as error:  # an older SDK, a microphone at an odd rate: the talk goes on as it is
+                    self._device._log(f"live: an echo of its speaker would stay in: {error}")
             workers.append(threading.Thread(target=self._mic_thread, args=(loop, heard, quit_workers), daemon=True))
             workers.append(threading.Thread(target=self._speaker_thread, args=(voice, quit_workers), daemon=True))
             if self.camera is not None:
@@ -291,6 +306,7 @@ class LiveTalk:
     # The microphone: its own thread reads it (a read waits for the samples), the loop sends what it heard.
     def _mic_thread(self, loop, heard, quit_workers):
         samples = max(1, int(self.mic.rate) * FRAME_MS // 1000)
+        found = False
         while not quit_workers.is_set():
             try:
                 data = bytes(self.mic.read(samples) or b"")
@@ -302,6 +318,15 @@ class LiveTalk:
                 continue
             if len(data) % 2:
                 data = data[:-1]
+            if self._echo is not None:
+                try:
+                    data = self._echo.clean(data)
+                    if self._echo.delay is not None and not found:
+                        found = True
+                        self._device._log("live: the microphone hears the speaker: its echo is taken out")
+                except Exception as error:  # the SDK's own error: the talk goes on as it is
+                    self._echo = None
+                    self._device._log(f"live: an echo of its speaker stays in: {error}")
             try:
                 loop.call_soon_threadsafe(_offer, heard, data)
             except RuntimeError:  # the talk's loop is gone
@@ -337,6 +362,9 @@ class LiveTalk:
                 samples, rate = voice.get(timeout=0.2)
             except queue.Empty:
                 continue
+            echo = self._echo
+            if echo is not None:
+                echo.played(samples)
             try:
                 self.speaker(samples, rate)
             except Exception as error:
