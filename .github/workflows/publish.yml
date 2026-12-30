@@ -10,7 +10,7 @@ on:
 permissions: {}
 
 env:
-  KIT: 49982b8ae97b086abaeb59eb699691efdc6cc894
+  KIT: a6eea2631a1b3d47b033dc0ea9bd3f7e1adbfe45
 
 jobs:
   build:
